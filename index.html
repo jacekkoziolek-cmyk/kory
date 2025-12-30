@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tablica - Centrowanie i Zoom</title>
+<style>
+/* === IMPORT CZCIONKI === */
+@import url('https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&display=swap');
+
+/* === USTAWIENIA GŁÓWNE === */
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100vh; 
+    background: #111;
+    font-family: 'Kalam', cursive;
+    display: flex;
+    justify-content: center;
+    align-items: center; 
+    overflow: auto; 
+}
+
+/* === KONTENER SCENY === */
+.scene-wrapper {
+    position: relative;
+    width: 85%;
+    max-width: 1200px;
+    margin: 20px; 
+    box-shadow: 0 0 50px rgba(0,0,0,0.5);
+    background: #d4a373;
+    border-radius: 4px;
+}
+
+.board-bg {
+    display: block;
+    width: 100%;
+    height: auto;
+    user-select: none;
+}
+
+.scene-content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* === ELEMENTY TABLICY === */
+.board-item {
+    position: absolute;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+    z-index: 10;
+    transform: rotate(var(--rotation, 0deg));
+}
+
+.board-item:hover {
+    transform: scale(1.1) rotate(0deg) !important;
+    z-index: 100;
+}
+
+/* PINESKI */
+.pin {
+    position: absolute;
+    width: 4.5%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.4);
+    z-index: 20;
+    top: 5%;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+/* ŻÓŁTA KARTECZKA */
+.sticky-note {
+    background: linear-gradient(135deg, #fef08a 85%, transparent 85%);
+    width: 14%;
+    padding: 2% 1.5%;
+    font-size: clamp(10px, 1.3vw, 16px); 
+    color: #333;
+    box-shadow: 3px 5px 15px rgba(0,0,0,0.2);
+    top: 67%;
+    left: 50%;
+}
+
+.todo-item { display: block; cursor: pointer; }
+.todo-item.done { text-decoration: line-through; opacity: 0.6; }
+
+/* NIEBIESKA KARTECZKA */
+.blue-note {
+    background: #caf0f8;
+    width: 11%;
+    padding: 2% 1%;
+    text-align: center;
+    font-size: clamp(10px, 1.3vw, 24px);
+    border-radius: 3px 3px 15px 3px;
+    top: 9%;
+    left: 41%;
+}
+
+/* PAPIEROWA STRZAŁKA (Wskazująca kontakt) */
+.paper-arrow {
+    position: absolute;
+    top: 32%;
+    left: 87%;
+    width: 4%;
+    height: 4%;
+    background: #fef08a; /* kolor żółtej karteczki */
+    clip-path: polygon(0% 20%, 60% 20%, 60% 0%, 100% 50%, 60% 100%, 60% 80%, 0% 80%);
+    box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+    transform: rotate(-99deg); /* Celuje w obszar kontaktu powyżej */
+    cursor: default;
+}
+
+/* HOTSPOT KONTAKT */
+.contact-hotspot {
+    position: absolute;
+    top: 13%;
+    left: 81%;
+    width: 14%;
+    height: 12%;
+    cursor: pointer;
+    z-index: 50;
+}
+
+/* === MODAL (ZESZYT) === */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(4px);
+    z-index: 2000;
+    justify-content: center;
+    align-items: center;
+}
+.modal-overlay.active { display: flex; }
+
+.paper-form {
+    background: #fff;
+    width: 90%;
+    max-width: 450px;
+    padding: 50px 40px 40px 60px;
+    position: relative;
+    box-shadow: 5px 5px 20px rgba(0,0,0,0.3);
+    transform: rotate(-1deg);
+    background-image: repeating-linear-gradient(transparent, transparent 31px, #a2d2ff 31px, #a2d2ff 32px);
+    line-height: 32px;
+}
+
+.paper-form::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0; left: 45px;
+    width: 2px;
+    background: #ff9999;
+}
+
+.form-title {
+    font-size: 1.8rem;
+    margin-bottom: 20px;
+    color: #2c3e50;
+    text-decoration: underline wavy #ff9999;
+    text-align: center;
+}
+
+.form-group {
+    margin-bottom: 0px;
+    display: flex;
+    align-items: baseline;
+}
+
+.form-group label {
+    margin-right: 10px;
+    font-weight: bold;
+    color: #444;
+}
+
+.paper-form input, .paper-form textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    font-family: 'Kalam', cursive;
+    font-size: 1.1rem;
+    color: #003366;
+    outline: none;
+    padding: 0;
+}
+
+.paper-form textarea { resize: none; line-height: 32px; }
+
+.submit-btn {
+    margin-top: 30px;
+    background: transparent;
+    border: 3px solid #cc0000;
+    color: #cc0000;
+    padding: 5px 15px;
+    font-family: 'Kalam', cursive;
+    font-size: 1.2rem;
+    font-weight: bold;
+    cursor: pointer;
+    transform: rotate(-3deg);
+    transition: all 0.2s;
+    display: block;
+    margin-left: auto;
+}
+
+.submit-btn:hover {
+    background: #cc0000;
+    color: #fff;
+    transform: rotate(0deg) scale(1.1);
+}
+
+.close-modal {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    font-size: 2rem;
+    cursor: pointer;
+    color: #888;
+}
+
+</style>
+</head>
+<body>
+
+<div class="scene-wrapper">
+    <img src="korek1.png" alt="Tablica Korkowa" class="board-bg">
+
+    <div class="scene-content">
+        
+        <div class="board-item sticky-note" style="--rotation:-5deg;">
+            <div class="pin" style="background: #ff6b6b;"></div>
+            <strong>Do zrobienia:</strong><br>
+            <span class="todo-item" onclick="this.classList.toggle('done')">- Zrobić kawę</span>
+            <span class="todo-item" onclick="this.classList.toggle('done')">- Skonsultować temat</span>
+            <span class="todo-item" onclick="this.classList.toggle('done')">- Zjeść ciacho</span>
+            <span class="todo-item" onclick="this.classList.toggle('done')">- Odpocząć :)</span>
+        </div>
+
+        <div class="board-item blue-note" style="--rotation:12deg;">
+            <div class="pin" style="background: #48dbfb;"></div>
+            <strong>Konsultacje</strong>
+            <span>Bielsko-Biała<br>(lub online)</span>
+        </div>
+
+        <div class="paper-arrow">
+            <div class="pin" style="background: #f1c40f; width: 25%; top: 35%;"></div>
+        </div>
+
+        <div class="contact-hotspot" onclick="openModal()" title="Kontakt"></div>
+
+    </div>
+</div>
+
+<div class="modal-overlay" id="contactModal">
+    <div class="paper-form">
+        <span onclick="closeModal()" class="close-modal">&times;</span>
+        <div class="form-title">Karta zgłoszeniowa</div>
+        <form onsubmit="event.preventDefault(); alert('Wysłano wiadomość!'); closeModal();">
+            <div class="form-group">
+                <label>Imię:</label>
+                <input type="text" placeholder=".........................................." required>
+            </div>
+            <div class="form-group">
+                <label>Twój mail:</label>
+                <input type="email" placeholder=".........................................." required>
+            </div>
+            <div class="form-group">
+                <label>Kontakt (tel):</label>
+                <input type="tel" placeholder="..........................................">
+            </div>
+            <div class="form-group">
+                <label>Wiadomość:</label>
+                <textarea rows="3" placeholder="Napisz coś od siebie..."></textarea>
+            </div>
+            <button type="submit" class="submit-btn">Oddaj do sprawdzenia</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const modal = document.getElementById('contactModal');
+    function openModal() { modal.classList.add('active'); }
+    function closeModal() { modal.classList.remove('active'); }
+    window.addEventListener('click', e => { if(e.target === modal) closeModal(); });
+</script>
+
+</body>
+</html>
